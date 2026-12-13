@@ -112,6 +112,21 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; a
 .contact__mail { user-select: all; overflow-wrap: anywhere; color: var(--ink); }
 .linkbtn { font: inherit; font-weight: 600; background: none; border: 0; padding: 4px 0; color: var(--accent); cursor: pointer; border-bottom: 1px solid currentColor; }
 
+/* Bandeau recherche de stage, tout en haut */
+.topbar { background: var(--ink); color: var(--paper); }
+.topbar__in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding-block: 12px; }
+.topbar__text { flex: 1 1 0; margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font: 500 .88rem/1.45 var(--sans); min-width: 0; }
+.topbar__kicker { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; color: var(--band-accent); }
+.topbar__kicker:not(:empty)::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--band-accent); }
+.topbar__title { font-family: var(--display); font-size: 1.05rem; font-weight: 700; }
+.topbar__sub { color: var(--paper); opacity: .85; }
+.topbar__tags { color: var(--paper); opacity: .6; font-size: .8rem; }
+.topbar__cta { font: 600 .82rem var(--sans); color: var(--paper); text-decoration: none; border-bottom: 1px solid var(--band-accent); padding: 4px 0; white-space: nowrap; }
+.topbar__cta:hover { color: var(--band-accent); }
+.topbar__hint { font: 500 .75rem var(--sans); opacity: .7; }
+body.editing .topbar [data-ph]:empty::before { color: var(--paper); }
+@media (max-width: 1180px) { body:not(.editing) .topbar__tags { display: none; } }
+
 /* Encadré recherche de stage */
 .search-box { display: flex; flex-direction: column; gap: 4px; margin: 0 0 28px; padding: 18px 22px; border: 1px solid var(--ink); background: var(--paper-deep); max-width: 40rem; }
 .search-box__kicker { display: inline-flex; align-items: center; gap: 8px; font: 600 .72rem var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
@@ -346,15 +361,6 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
     var ht = h('div', 'hero__text');
     ht.append(meta, h1, role, bio);
     if (state.cv) { var cvb = h('a', 'btn btn--ghost'); cvLink(cvb); cvb.append(icon(['M12 4v11', 'm7 10 5 5 5-5', 'M5 20h14'], false), h('span', null, 'CV (PDF)')); actions.appendChild(cvb); }
-    if (state.search.title || editing) {
-      var sb = h('div', 'search-box');
-      sb.append(ph(editable(h('span', 'search-box__kicker', state.search.kicker), 'search.kicker'), 'En recherche de stage'),
-        ph(editable(h('strong', 'search-box__title', state.search.title), 'search.title'), 'Ex. : Stage de 3 mois à partir d’avril 2027'),
-        ph(editable(h('span', 'search-box__sub', state.search.sub), 'search.sub'), 'Ex. : puis alternance pour la rentrée 2027'),
-        ph(editable(h('span', 'search-box__tags', state.search.tags), 'search.tags'), 'Ex. : Rédaction · Presse écrite et web'));
-      if (editing) sb.appendChild(h('small', 'search-box__hint', 'Pour retirer l’encadré, effacez la deuxième ligne.'));
-      ht.appendChild(sb);
-    }
     if (editing) { var cva = h('button', 'btn btn--ghost', state.cv ? 'Remplacer mon CV (PDF)' : '+ Ajouter mon CV (PDF)'); cva.type = 'button'; cva.addEventListener('click', function () { cvInput.click(); }); actions.appendChild(cva); }
     ht.appendChild(actions);
     if (editing) {
@@ -461,6 +467,20 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
     var mail = h('span', 'contact__mail', state.email);
     ct.append(mail); fw.appendChild(ct); ft.appendChild(fw);
 
+    var tb = null;
+    if (state.search.title || editing) {
+      tb = h('div', 'topbar'); var tw2 = h('div', 'wrap topbar__in');
+      var txt = h('p', 'topbar__text');
+      txt.append(ph(editable(h('span', 'topbar__kicker', state.search.kicker), 'search.kicker'), 'En recherche de stage'),
+        ph(editable(h('strong', 'topbar__title', state.search.title), 'search.title'), 'Ex. : Stage de 3 mois à partir d’avril 2027'),
+        ph(editable(h('span', 'topbar__sub', state.search.sub), 'search.sub'), 'Ex. : puis alternance pour la rentrée 2027'),
+        ph(editable(h('span', 'topbar__tags', state.search.tags), 'search.tags'), 'Ex. : Rédaction · Presse écrite et web'));
+      tw2.appendChild(txt);
+      if (!editing) { var cta = h('a', 'topbar__cta', 'Me contacter →'); cta.href = '#contact'; tw2.appendChild(cta); }
+      else tw2.appendChild(h('small', 'topbar__hint', 'Pour retirer ce bandeau, effacez la deuxième ligne.'));
+      tb.appendChild(tw2);
+    }
+    if (tb) root.appendChild(tb);
     root.append(mh, main, ft);
     if (canWrite) root.appendChild(buildBar());
     window.scrollTo(0, y);
