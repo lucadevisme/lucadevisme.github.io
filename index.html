@@ -312,7 +312,7 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
     var mh = h('header', 'masthead'), mw = h('div', 'wrap');
     var nm = h('a', 'masthead__name', state.name); nm.href = '#top';
     var nav = h('nav'); nav.setAttribute('aria-label', 'Navigation principale');
-    [['#realisations', 'Articles'], ['#presentation', 'Qui je suis'], ['#thematiques', 'Thématiques'], ['#contact', 'Contact']].forEach(function (l) {
+    [['#realisations', 'Articles'], ['#presentation', 'Présentation'], ['#thematiques', 'Thématiques'], ['#contact', 'Contact']].forEach(function (l) {
       var a = h('a', null, l[1]); a.href = l[0]; nav.appendChild(a);
     });
     mw.append(nm, nav); mh.appendChild(mw);
@@ -460,7 +460,7 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
     var wrapEl = h('div'); wrapEl.appendChild(f); return wrapEl;
   }
 
-  // Qui je suis
+  // Présentation
   function ph(node, text) { node.setAttribute('data-ph', text); return node; }
   function cvLink(el) {
     if (!/^data:/.test(state.cv)) { el.href = state.cv; el.target = '_blank'; el.rel = 'noopener'; return; }
@@ -491,7 +491,7 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
   function buildAbout() {
     var s = h('section', 'block'); s.id = 'presentation';
     var w = h('div', 'wrap'), sh = h('div', 'section-head');
-    sh.append(h('h2', null, 'Qui je suis'), h('span', 'kicker', 'Présentation et parcours'));
+    sh.append(h('h2', null, 'Présentation'), h('span', 'kicker', 'Profil et parcours'));
     var g = h('div', 'about'), left = h('div', 'about__text');
     if (state.about || editing) left.appendChild(ph(editable(h('p', 'about__intro', state.about), 'about'),
       'Présentez-vous en quelques lignes : ce qui vous a amené au journalisme, vos sujets, ce que vous apportez à une rédaction.'));
