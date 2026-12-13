@@ -190,6 +190,14 @@ body.editing [data-ph]:empty { display: block; min-height: 1.4em; }
 .reader__next a:hover strong { color: var(--accent); }
 
 /* Édition */
+.gh-overlay { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.gh-panel { background: var(--paper); color: var(--ink); border: 1px solid var(--ink); max-width: 520px; width: 100%; max-height: calc(100% - 32px); overflow: auto; padding: clamp(20px, 4vw, 32px); display: flex; flex-direction: column; gap: 14px; }
+.gh-panel h2 { font-family: var(--display); font-size: 1.6rem; margin: 0; line-height: 1.2; }
+.gh-panel p, .gh-panel ol { margin: 0; font: 400 .92rem/1.55 var(--sans); color: var(--ink-soft); }
+.gh-panel ol { padding-left: 1.2em; display: grid; gap: 4px; }
+.gh-panel a { color: var(--accent); font-weight: 600; }
+.editor-bar .secondary { background: transparent; color: var(--paper); border: 1px solid color-mix(in srgb, var(--paper) 35%, transparent); }
+
 .btn--small { padding: 9px 16px; min-height: 40px; font-size: .8rem; }
 .timeline .del { top: 14px; right: 0; }
 .field textarea { font: 400 .9rem/1.5 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); background: var(--field); border: 1px solid var(--rule); padding: 9px 10px; width: 100%; min-width: 0; resize: vertical; }
@@ -700,25 +708,28 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
     var bar = h('div', 'editor-bar'); bar.id = 'editor-bar';
     if (!editing) {
       var b = h('button', 'primary', '✎ Modifier la page'); b.type = 'button';
-      b.addEventListener('click', function () { editing = true; render(); toast('Cliquez sur un texte pour le modifier, puis « Télécharger la nouvelle version ».'); });
+      b.addEventListener('click', function () { editing = true; render(); toast('Cliquez sur un texte pour le modifier, puis « Publier sur le site ».'); });
       bar.appendChild(b);
       return bar;
     }
     var s = h('span', 'state'); s.id = 'bar-state';
     var cancel = h('button', null, 'Annuler'); cancel.type = 'button'; cancel.id = 'bar-cancel';
     cancel.addEventListener('click', function () { state = JSON.parse(savedJSON); dirty = false; editing = false; render(); toast('Modifications annulées'); });
-    var save = h('button', 'primary', 'Télécharger la nouvelle version'); save.type = 'button'; save.id = 'bar-save';
+    var save = h('button', 'secondary', 'Télécharger'); save.type = 'button'; save.id = 'bar-save';
     save.addEventListener('click', doSave);
-    bar.append(s, cancel, save);
+    var pub = h('button', 'primary', 'Publier sur le site'); pub.type = 'button'; pub.id = 'bar-publish';
+    pub.addEventListener('click', function () { if (!dirty) { editing = false; render(); return; } publishGitHub(); });
+    bar.append(s, cancel, save, pub);
     setTimeout(updateBar, 0);
     return bar;
   }
   function updateBar() {
     var s = document.getElementById('bar-state'), sv = document.getElementById('bar-save');
     if (!s || !sv) return;
-    s.textContent = saving ? 'Enregistrement…' : (dirty ? 'Modifications non téléchargées' : 'Aucune modification');
-    sv.disabled = saving;
-    sv.textContent = dirty ? 'Télécharger la nouvelle version' : 'Terminer';
+    var pb = document.getElementById('bar-publish');
+    s.textContent = saving ? 'Publication…' : (dirty ? 'Modifications non publiées' : 'Aucune modification');
+    sv.disabled = saving; sv.hidden = !dirty;
+    if (pb) { pb.disabled = saving; pb.textContent = dirty ? 'Publier sur le site' : 'Terminer'; }
   }
 
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -740,7 +751,72 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
       '<script id="page-js">' + document.getElementById('page-js').textContent + '<\/script>\n' +
       '</body>\n</html>\n';
   }
-  // « Enregistrer » = télécharger un nouveau fichier index.html complet
+  // Publication directe sur GitHub
+  var GH_OWNER = /\.github\.io$/.test(location.hostname) ? location.hostname.split('.')[0] : 'lucadevisme';
+  var GH_REPO = GH_OWNER + '.github.io';
+  function getToken() { try { return localStorage.getItem('gh-token') || ''; } catch (e) { return ''; } }
+  function setToken(t) { try { if (t) localStorage.setItem('gh-token', t); else localStorage.removeItem('gh-token'); } catch (e) {} }
+  function toBase64(str) {
+    var bytes = new TextEncoder().encode(str), bin = '', chunk = 0x8000;
+    for (var i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    return btoa(bin);
+  }
+  function ghApi(method, body) {
+    return fetch('https://api.github.com/repos/' + GH_OWNER + '/' + GH_REPO + '/contents/index.html', {
+      method: method,
+      headers: { 'Authorization': 'Bearer ' + getToken(), 'Accept': 'application/vnd.github+json' },
+      body: body ? JSON.stringify(body) : undefined,
+      cache: 'no-store'
+    });
+  }
+  function tokenPanel(onOk) {
+    var old = document.getElementById('gh-panel'); if (old) old.remove();
+    var ov = h('div', 'gh-overlay'); ov.id = 'gh-panel';
+    var p = h('div', 'gh-panel'); p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Connexion à GitHub');
+    p.appendChild(h('h2', null, 'Connecter le site à GitHub'));
+    p.appendChild(h('p', null, 'À faire une seule fois sur cet ordinateur. Le jeton reste enregistré dans votre navigateur uniquement : il n’apparaît jamais sur le site.'));
+    var ol = h('ol');
+    var l1 = h('li', null, 'Ouvrez '); var a = h('a', null, 'cette page GitHub'); a.href = 'https://github.com/settings/personal-access-tokens/new'; a.target = '_blank'; a.rel = 'noopener'; l1.appendChild(a); l1.appendChild(document.createTextNode('.'));
+    ol.append(l1,
+      h('li', null, 'Nom : « Portfolio ». Expiration : la plus longue proposée.'),
+      h('li', null, 'Repository access : « Only select repositories », puis ' + GH_REPO + '.'),
+      h('li', null, 'Permissions : « Contents » sur « Read and write ».'),
+      h('li', null, 'Cliquez sur « Generate token », copiez-le et collez-le ci-dessous.'));
+    p.appendChild(ol);
+    var f = h('label', 'field', 'Jeton GitHub'); f.setAttribute('for', 'gh-token');
+    var inp = h('input'); inp.id = 'gh-token'; inp.type = 'password'; inp.placeholder = 'github_pat_…'; inp.autocomplete = 'off'; f.appendChild(inp);
+    p.appendChild(f);
+    var row = h('div', 'actions');
+    var ok = h('button', 'btn btn--solid btn--small', 'Enregistrer et publier'); ok.type = 'button';
+    var no = h('button', 'btn btn--ghost btn--small', 'Annuler'); no.type = 'button';
+    ok.addEventListener('click', function () { var v = inp.value.trim(); if (!v) { inp.focus(); return; } setToken(v); ov.remove(); onOk(); });
+    no.addEventListener('click', function () { ov.remove(); });
+    row.append(ok, no); p.appendChild(row);
+    ov.appendChild(p); document.body.appendChild(ov); inp.focus();
+  }
+  function publishGitHub() {
+    if (!getToken()) { tokenPanel(publishGitHub); return; }
+    if (saving) return;
+    saving = true; updateBar();
+    var content = buildDoc();
+    var fail = function (msg) { saving = false; updateBar(); toast(msg); };
+    ghApi('GET').then(function (r) {
+      if (r.status === 401) { setToken(''); throw { msg: 'Jeton refusé par GitHub. Cliquez à nouveau sur « Publier » pour en coller un nouveau.' }; }
+      if (r.status === 403 || r.status === 404) { setToken(''); throw { msg: 'Le jeton n’a pas accès au dépôt ' + GH_REPO + ' : vérifiez « Contents : Read and write ».' }; }
+      if (!r.ok) throw { msg: 'GitHub ne répond pas (' + r.status + '). Réessayez dans un instant.' };
+      return r.json();
+    }).then(function (cur) {
+      return ghApi('PUT', { message: 'Mise à jour du portfolio depuis le site', content: toBase64(content), sha: cur.sha });
+    }).then(function (r) {
+      if (r.status === 401 || r.status === 403 || r.status === 404) { setToken(''); throw { msg: 'GitHub a refusé la publication : vérifiez les droits du jeton (Contents : Read and write).' }; }
+      if (r.status === 409) throw { msg: 'Le site a changé entre-temps. Rechargez la page et refaites vos modifications.' };
+      if (!r.ok) throw { msg: 'La publication n’a pas abouti (' + r.status + '). Réessayez.' };
+      saving = false; dirty = false; savedJSON = JSON.stringify(state); editing = false; render();
+      toast('Publié ! Le site est à jour d’ici une à deux minutes.');
+    }).catch(function (e) { fail((e && e.msg) || 'Pas de connexion à GitHub. Vérifiez votre connexion internet et réessayez.'); });
+  }
+
+  // « Télécharger » = copie de sauvegarde du fichier index.html
   function doSave() {
     if (!dirty) { editing = false; render(); return; }
     var blob = new Blob([buildDoc()], { type: 'text/html;charset=utf-8' });
