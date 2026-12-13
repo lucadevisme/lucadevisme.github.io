@@ -860,6 +860,7 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
   // Le bouton « Modifier » n'apparaît que sur votre ordinateur (fichier ouvert directement)
   // ou en ajoutant #edition à la fin de l'adresse. Les visiteurs ne le voient pas.
   canWrite = location.protocol === 'file:' || location.hash === '#edition';
+  window.addEventListener('hashchange', function () { if (location.hash === '#edition' && !canWrite) { canWrite = true; render(); } });
   if (canWrite) render();
 })();
 </script>
