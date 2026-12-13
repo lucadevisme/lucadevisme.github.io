@@ -335,6 +335,7 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
     var ht = h('div', 'hero__text');
     ht.append(meta, h1, role, bio);
     if (state.cv) { var cvb = h('a', 'btn btn--ghost'); cvLink(cvb); cvb.append(icon(['M12 4v11', 'm7 10 5 5 5-5', 'M5 20h14'], false), h('span', null, 'CV (PDF)')); actions.appendChild(cvb); }
+    if (editing) { var cva = h('button', 'btn btn--ghost', state.cv ? 'Remplacer mon CV (PDF)' : '+ Ajouter mon CV (PDF)'); cva.type = 'button'; cva.addEventListener('click', function () { cvInput.click(); }); actions.appendChild(cva); }
     ht.appendChild(actions);
     if (editing) {
       var ef = h('div', 'edit-fields');
