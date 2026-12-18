@@ -433,7 +433,7 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
     if (editing) {
       var add = h('button', 'add', '+ Ajouter un article'); add.type = 'button';
       add.addEventListener('click', function () {
-        state.articles.push({ id: newId(), media: 'Nom du média', date: 'Date', title: 'Titre de l’article', summary: 'Résumé de l’article en deux lignes.', url: '', chapo: '', body: [] });
+        state.articles.push({ id: newId(), media: 'Type d’article', date: 'Mois année', title: 'Titre de l’article', summary: 'Résumé de l’article en deux lignes.', url: '', chapo: '', body: [], image: '', photos: [] });
         markDirty(); render();
         var cards = document.querySelectorAll('.grid .card h3'); var last = cards[cards.length - 1];
         if (last) { last.scrollIntoView({ block: 'center' }); last.focus(); }
@@ -551,6 +551,7 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
     });
   });
   function photosEditor(a, i) {
+    if (!a.photos) a.photos = [];
     var box = h('div', 'photos-edit');
     box.appendChild(h('p', 'label', 'Photos de l’article'));
     a.photos.forEach(function (p, j) {
@@ -738,6 +739,7 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
     meta.append(h('span', 'card__media', a.media), h('span', 'card__date', a.date));
     inner.append(back, meta, h('h1', null, a.title));
     if (a.chapo) inner.appendChild(h('p', 'reader__chapo', a.chapo));
+    if (!a.photos) a.photos = [];
     if (a.photos[0]) inner.appendChild(figure(a.photos[0], 'reader__fig reader__fig--lead'));
     var body = h('div', 'reader__body');
     var rest = a.photos.slice(1), paras = a.body.length, step = rest.length ? Math.max(2, Math.floor(paras / (rest.length + 1))) : 0, k = 0;
