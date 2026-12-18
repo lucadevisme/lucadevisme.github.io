@@ -127,6 +127,23 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; a
 body.editing .topbar [data-ph]:empty::before { color: var(--paper); }
 @media (max-width: 1180px) { body:not(.editing) .topbar__tags { display: none; } }
 
+/* Photos des articles */
+.photo-credit { position: absolute; right: 0; bottom: 0; font: 500 .66rem/1.3 var(--sans); letter-spacing: .02em; color: #fff; background: rgba(0,0,0,.55); padding: 3px 7px; max-width: 100%; }
+.reader__fig { margin: 0 0 1.6em; }
+.reader__fig--lead { margin: 0 0 32px; }
+.reader__fig img { display: block; width: 100%; height: auto; max-width: 100%; }
+.reader__fig figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; margin-top: 8px; font: 500 .8rem/1.45 var(--sans); color: var(--ink-soft); }
+.fig-credit { font-size: .72rem; letter-spacing: .03em; text-transform: uppercase; }
+.photos-edit { display: grid; gap: 12px; padding: 14px; border: 1px dashed var(--rule); }
+.photos-edit .label { margin: 0; }
+.photos-edit__row { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: start; }
+.photos-edit__thumb { width: 96px; height: 96px; object-fit: cover; display: block; border: 1px solid var(--rule); }
+.photos-edit__fields { display: grid; gap: 8px; min-width: 0; }
+.photos-edit__tools { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.photos-edit__tools .linkbtn { font: 600 .78rem var(--sans); }
+.photos-edit .btn { justify-self: start; }
+.photos-edit__hint { font: 500 .75rem var(--sans); color: var(--ink-soft); }
+
 /* Encadré recherche de stage */
 .search-box { display: flex; flex-direction: column; gap: 4px; margin: 0 0 28px; padding: 18px 22px; border: 1px solid var(--ink); background: var(--paper-deep); max-width: 40rem; }
 .search-box__kicker { display: inline-flex; align-items: center; gap: 8px; font: 600 .72rem var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
@@ -274,6 +291,7 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
     if (!a.body) a.body = [];
     if (a.chapo == null) a.chapo = '';
     if (a.image == null) a.image = '';
+    if (!a.photos) a.photos = [];
   });
   ['availability', 'about', 'languages', 'cv', 'ogImage'].forEach(function (k) { if (state[k] == null) state[k] = ''; });
   if (!state.parcours) state.parcours = [];
@@ -381,11 +399,12 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
     var sw = h('div', 'wrap'), sh = h('div', 'section-head');
     sh.append(h('h2', null, 'Mes réalisations'), h('span', 'kicker', 'Sélection d’articles'));
     var grid = h('div', 'grid');
-    var featured = !editing && state.articles.length > 1 && state.articles[0].image ? state.articles[0] : null;
+    var featured = !editing && state.articles.length > 1 && coverOf(state.articles[0]) ? state.articles[0] : null;
     state.articles.forEach(function (a, i) {
       if (a === featured) return;
       var c = h('article', 'card');
-      if (a.image && !editing) { var ci = h('div', 'card__img'); var im = h('img'); im.src = a.image; im.alt = ''; im.loading = 'lazy'; ci.appendChild(im); c.appendChild(ci); }
+      var cov = coverOf(a);
+      if (cov && !editing) c.appendChild(photoBox('card__img', cov));
       var cm = h('div', 'card__meta');
       cm.append(editable(h('span', 'card__media', a.media), 'articles.' + i + '.media'),
                 editable(h('span', 'card__date', a.date), 'articles.' + i + '.date'));
@@ -394,7 +413,7 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
         editable(h('p', null, a.summary), 'articles.' + i + '.summary'));
       if (editing) {
         c.appendChild(field('Lien de l’article (en ligne, ou nom d’un PDF déposé dans le dossier articles)', 'url-' + i, a.url, function (v) { v = v.trim(); a.url = /^articles\//.test(v) ? v : normUrl(v); }));
-        c.appendChild(field('Image de la carte (facultatif, ex. articles/photo.jpg)', 'img-' + i, a.image, function (v) { v = v.trim(); a.image = /^(articles|assets)\//.test(v) ? v : normUrl(v); }));
+        c.appendChild(photosEditor(a, i));
         c.appendChild(areaField('Chapô (facultatif)', 'chapo-' + i, a.chapo || '', 3, function (v) { a.chapo = v.trim(); }));
         c.appendChild(areaField('Texte complet de l’article', 'body-' + i, bodyToText(a.body), 8, function (v) { a.body = textToBody(v); },
           'Collez le texte depuis Word, un paragraphe par ligne. Les intertitres courts sont reconnus automatiquement.'));
@@ -486,13 +505,82 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
     window.scrollTo(0, y);
   }
 
+  // Photos des articles
+  function coverOf(a) {
+    if (a.image) return { src: a.image, credit: '', caption: '' };
+    return a.photos && a.photos[0] ? a.photos[0] : null;
+  }
+  function creditText(p) { return p.credit ? 'Photo : ' + p.credit : ''; }
+  function photoBox(cls, p, alt) {
+    var box = h('div', cls); box.style.position = 'relative';
+    var im = h('img'); im.src = p.src; im.alt = alt || p.caption || ''; im.loading = 'lazy'; box.appendChild(im);
+    if (p.credit) box.appendChild(h('span', 'photo-credit', creditText(p)));
+    return box;
+  }
+  function figure(p, cls) {
+    var f = h('figure', cls); var im = h('img'); im.src = p.src; im.alt = p.caption || ''; im.loading = 'lazy'; f.appendChild(im);
+    if (p.caption || p.credit) {
+      var fc = h('figcaption');
+      if (p.caption) fc.appendChild(h('span', null, p.caption));
+      if (p.credit) fc.appendChild(h('span', 'fig-credit', creditText(p)));
+      f.appendChild(fc);
+    }
+    return f;
+  }
+  var artPhotoInput = document.createElement('input');
+  artPhotoInput.type = 'file'; artPhotoInput.accept = 'image/*'; artPhotoInput.multiple = true; artPhotoInput.id = 'art-photo-input'; artPhotoInput.hidden = true;
+  document.body.appendChild(artPhotoInput);
+  var photoTarget = null;
+  artPhotoInput.addEventListener('change', function () {
+    var files = Array.prototype.slice.call(artPhotoInput.files || []); artPhotoInput.value = '';
+    if (!photoTarget || !files.length) return;
+    var target = photoTarget, left = files.length;
+    toast('Préparation de ' + (left > 1 ? left + ' photos…' : 'la photo…'));
+    files.forEach(function (file) {
+      if (!/^image\//.test(file.type)) { left--; toast('« ' + file.name + ' » n’est pas une image.'); return; }
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var max = 1600, s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+        var cv = document.createElement('canvas'); cv.width = Math.round(im.naturalWidth * s); cv.height = Math.round(im.naturalHeight * s);
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+        target.photos.push({ src: cv.toDataURL('image/jpeg', 0.8), credit: '', caption: '' });
+        if (--left === 0) { markDirty(); render(); toast('Photo ajoutée. Indiquez le crédit, puis publiez.'); }
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); left--; toast('« ' + file.name + ' » n’a pas pu être lue. Essayez en JPG ou PNG.'); if (left === 0) render(); };
+      im.src = url;
+    });
+  });
+  function photosEditor(a, i) {
+    var box = h('div', 'photos-edit');
+    box.appendChild(h('p', 'label', 'Photos de l’article'));
+    a.photos.forEach(function (p, j) {
+      var row = h('div', 'photos-edit__row');
+      var th = h('img', 'photos-edit__thumb'); th.src = p.src; th.alt = '';
+      var fields = h('div', 'photos-edit__fields');
+      var cr = field('Crédit (obligatoire si la photo n’est pas de vous)', 'pcredit-' + i + '-' + j, p.credit, function (v) { p.credit = v.trim(); }, 'text');
+      cr.querySelector('input').placeholder = 'Ex. : Luca Devisme, ou AFP';
+      var cp = field('Légende (facultatif)', 'pcaption-' + i + '-' + j, p.caption, function (v) { p.caption = v.trim(); }, 'text');
+      cp.querySelector('input').placeholder = 'Ex. : Le stand Hyundai, Porte de Versailles';
+      var tools = h('div', 'photos-edit__tools');
+      if (j > 0) { var up = h('button', 'linkbtn', 'Mettre en premier'); up.type = 'button'; up.addEventListener('click', function () { a.photos.splice(j, 1); a.photos.unshift(p); markDirty(); render(); }); tools.appendChild(up); }
+      var rm = h('button', 'linkbtn', 'Retirer'); rm.type = 'button'; rm.addEventListener('click', function () { a.photos.splice(j, 1); markDirty(); render(); }); tools.appendChild(rm);
+      fields.append(cr, cp, tools);
+      row.append(th, fields); box.appendChild(row);
+    });
+    var add = h('button', 'btn btn--ghost btn--small', a.photos.length ? '+ Ajouter d’autres photos' : '+ Ajouter une ou plusieurs photos'); add.type = 'button';
+    add.addEventListener('click', function () { photoTarget = a; artPhotoInput.click(); });
+    box.appendChild(add);
+    box.appendChild(h('small', 'photos-edit__hint', a.url ? 'La première photo s’affiche sur la carte de l’article.' : 'La première photo s’affiche sur la carte et en tête de l’article ; les suivantes dans le texte.'));
+    return box;
+  }
+
   // Article à la une
   function articleHref(a, el) {
     if (a.url) { el.href = a.url; el.target = '_blank'; el.rel = 'noopener'; } else el.href = '#lire-' + a.id;
   }
   function buildFeature(a) {
     var f = h('a', 'feature'); articleHref(a, f);
-    var fi = h('div', 'feature__img'); var im = h('img'); im.src = a.image; im.alt = 'Ouverture de l’article « ' + a.title + ' »'; fi.appendChild(im);
+    var fi = photoBox('feature__img', coverOf(a), 'Illustration de l’article « ' + a.title + ' »');
     var fb = h('div', 'feature__body');
     var meta = h('div', 'card__meta'); meta.append(h('span', 'card__media', a.media), h('span', 'card__date', a.date));
     var lk = h('span', 'card__link', 'Lire l’article '); var ar = h('span', null, '→'); ar.setAttribute('aria-hidden', 'true'); lk.appendChild(ar);
@@ -650,8 +738,14 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
     meta.append(h('span', 'card__media', a.media), h('span', 'card__date', a.date));
     inner.append(back, meta, h('h1', null, a.title));
     if (a.chapo) inner.appendChild(h('p', 'reader__chapo', a.chapo));
+    if (a.photos[0]) inner.appendChild(figure(a.photos[0], 'reader__fig reader__fig--lead'));
     var body = h('div', 'reader__body');
-    a.body.forEach(function (b) { body.appendChild(h(b.t === 'h' ? 'h2' : 'p', null, b.x)); });
+    var rest = a.photos.slice(1), paras = a.body.length, step = rest.length ? Math.max(2, Math.floor(paras / (rest.length + 1))) : 0, k = 0;
+    a.body.forEach(function (b, n) {
+      body.appendChild(h(b.t === 'h' ? 'h2' : 'p', null, b.x));
+      if (k < rest.length && step && (n + 1) % step === 0 && n < paras - 1) body.appendChild(figure(rest[k++], 'reader__fig'));
+    });
+    while (k < rest.length) body.appendChild(figure(rest[k++], 'reader__fig'));
     inner.appendChild(body);
     var sign = h('p', 'reader__sign', state.name);
     inner.appendChild(sign);
