@@ -1027,6 +1027,18 @@ body.editing [contenteditable="true"]:focus { outline: 2px solid var(--accent); 
   // ou en ajoutant #edition à la fin de l'adresse. Les visiteurs ne le voient pas.
   canWrite = location.protocol === 'file:' || location.hash === '#edition';
   window.addEventListener('hashchange', function () { if (location.hash === '#edition' && !canWrite) { canWrite = true; render(); } });
+  // Compteur de visites (hits.sh) : ni cookie ni compte. Vos propres visites en mode édition ne comptent pas.
+  var COUNT = !canWrite && /\.github\.io$/.test(location.hostname);
+  var counted = {};
+  function hit(key) {
+    if (!COUNT || counted[key]) return; counted[key] = true;
+    var im = new Image(); im.referrerPolicy = 'no-referrer';
+    im.src = 'https://hits.sh/' + location.hostname + (key ? '/' + key : '') + '.svg';
+  }
+  hit('');
+  function hitArticle() { var r = currentReader(); if (r) hit('lire-' + r.id); }
+  window.addEventListener('hashchange', function () { if (location.hash === '#edition') COUNT = false; hitArticle(); });
+  hitArticle();
   if (canWrite) render();
 })();
 </script>
